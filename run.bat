@@ -1,3 +1,4 @@
 @echo off
 cd /d "%~dp0"
-".venv\Scripts\python.exe" app.py %*
+py -3.12 -m uvicorn app:app --host 127.0.0.1 --port 8000
+pause

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChaoticClips Studio</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header><div class="brand"><span>◈</span> ChaoticClips <small>STUDIO</small></div><span class="status">Local-first video editor</span></header>
+<main>
+<section class="source-panel panel">
+  <h1>Build the moments worth sharing.</h1><p class="muted">Stream a YouTube reference, mark the highlights, and export from a video file you own.</p>
+  <div class="url-row"><input id="ytUrl" placeholder="Paste a YouTube URL..." aria-label="YouTube URL"><button id="loadYt">Load preview</button></div>
+  <div class="upload-row"><label class="file-button" for="localFile">＋ Import owned video for export</label><input id="localFile" type="file" accept="video/*"><span id="sourceInfo">No local source · YouTube is preview-only</span><button class="subtle" id="clearSource">Clear source</button></div>
+</section>
+<div class="workbench">
+  <section class="panel player-panel"><div class="heading"><h2>Source preview</h2><span id="timeLabel">00:00 / 00:00</span></div>
+    <div class="video-shell"><div id="youtube"></div><video id="localVideo" controls playsinline></video><div id="emptyVideo" class="empty"><span>▶</span><p>Paste a URL or import an owned video</p></div></div>
+    <div class="transport"><button id="markStart">Mark start at playhead</button><button class="subtle" id="markEnd">Set end at playhead</button><button class="subtle" id="addClip">＋ Add clip</button></div>
+    <div class="timeline"><div class="heading"><h2>Timeline</h2><span class="muted">Click to seek</span></div><input type="range" id="seek" min="0" max="1" value="0" step="0.1"><div id="markers"></div></div>
+    <div class="clip-settings"><div><label for="start">Start (seconds)</label><input id="start" type="number" min="0" step="0.1" value="0"></div><div><label for="maxDuration">Max clip length (seconds)</label><input id="maxDuration" type="number" min="1" max="180" value="45"></div><div><label for="end">End (seconds)</label><input id="end" type="number" min="0" step="0.1" value="45"></div></div>
+    <p class="muted" id="calculated">End point auto-calculates from start + max seconds.</p>
+  </section>
+  <aside class="panel editor-panel"><div class="heading"><h2>9:16 preview</h2><span class="tag">Shorts / Reels</span></div>
+    <div class="vertical-preview"><video id="verticalVideo" muted playsinline></video><div id="previewPlaceholder">Select a local video to preview framing</div><div id="captionPreview"></div></div>
+    <label for="clipTitle">Clip title</label><input id="clipTitle" placeholder="Highlight 01" value="Highlight 01">
+    <label for="caption">Caption (optional)</label><textarea id="caption" rows="2" placeholder="On-screen caption"></textarea>
+    <label class="check"><input type="checkbox" id="burnCaption"> Burn caption into export</label>
+    <div class="two"><div><label for="quality">Export quality</label><select id="quality"><option value="1080">1080p</option><option value="720">720p</option></select></div><div><label for="crop">Framing</label><select id="crop"><option value="crop">Fill (center crop)</option><option value="pad">Fit (black bars)</option></select></div></div>
+    <button id="exportClip" class="full">↓ Export selected clip</button>
+    <p class="muted small">Exports require an uploaded file you have rights to edit. YouTube preview alone cannot be exported.</p>
+  </aside>
+</div>
+<section class="panel bottom"><div class="heading"><h2>Clip queue <span id="clipCount" class="tag">0</span></h2><button id="exportAll" class="subtle">↓ Export all</button></div><div id="clipList" class="clip-list"><p class="muted">No clips yet. Mark a start, then add one.</p></div>
+  <details><summary>Import AI suggestions (JSON)</summary><p class="muted small">Array of clips with start, end, title and optional caption. Example: [{"start":75,"end":110,"title":"Hook"}]</p><textarea id="aiJson" rows="4" placeholder='[{"start":75,"end":110,"title":"Hook"}]'></textarea><button id="importAi">Import suggestions</button></details>
+  <p id="message" role="status" aria-live="polite"></p>
+</section>
+</main><script src="https://www.youtube.com/iframe_api"></script><script src="/static/app.js"></script></body></html>

@@ -1,0 +1,169 @@
+/* ChaoticClips Studio: embedded reference preview + authorized local export. */
+"use strict";
+const $ = id => document.getElementById(id);
+let ytPlayer=null, ytReady=false, sourceId=null, sourceDuration=0, duration=0, clips=[], selected=null, busy=false, sourceObjectUrl=null;
+const local=$("localVideo"), vertical=$("verticalVideo");
+const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+const seconds=(v, fallback=0)=>{ const n=Number(v);return Number.isFinite(n)?n:fallback; };
+const stamp=s=>{s=Math.floor(Math.max(0,s));return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,"0")).join(":");};
+const status=(text,error=false)=>{$("message").textContent=text;$("message").style.color=error?"#ff9f9f":"#9cbbff"};
+const current=()=> local.style.display==="block"?local.currentTime:(ytReady && ytPlayer && ytPlayer.getCurrentTime?ytPlayer.getCurrentTime():0);
+const effectiveDuration=()=>local.style.display==="block"?sourceDuration:duration;
+const maxLength=()=>clamp(seconds($("maxDuration").value,45),1,180);
+const getBounds=()=>{const limit=effectiveDuration();const start=clamp(seconds($("start").value),0,limit>0?limit:1e9);const end=clamp(seconds($("end").value),start,limit>0?limit:1e9);return {start,end};};
+function updateRange(){
+ const limit=effectiveDuration(), max=maxLength();$("maxDuration").value=String(max);
+ let start=clamp(seconds($("start").value),0,Math.max(0,limit||1e9));
+ if(limit>0&&start>=limit)start=Math.max(0,limit-.1);
+ $("start").value=String(+start.toFixed(2));
+ const end=limit>0?Math.min(start+max,limit):start+max;
+ $("end").value=String(+end.toFixed(2));
+ $("calculated").textContent="Start "+stamp(start)+" → End "+stamp(end)+" · "+(end-start).toFixed(1)+"s (maximum "+max+"s)";
+}
+function adjustEnd(){
+ const start=seconds($("start").value),limit=effectiveDuration()||1e9;
+ const end=clamp(seconds($("end").value),start,Math.min(start+maxLength(),limit));
+ $("end").value=String(+end.toFixed(2));
+ $("calculated").textContent="Selected duration: "+(end-start).toFixed(1)+"s (maximum "+maxLength()+"s)";
+}
+function videoId(url){
+ try{const u=new URL(url), h=u.hostname.toLowerCase().replace(/^www\./,"");
+ let id=null;
+ if(h==="youtu.be")id=u.pathname.slice(1).split("/")[0];
+ if(["youtube.com","m.youtube.com","music.youtube.com"].includes(h)) {
+   id=u.pathname.startsWith("/shorts/")||u.pathname.startsWith("/embed/")?u.pathname.split("/")[2]:u.searchParams.get("v");
+ }
+ return id&&/^[a-zA-Z0-9_-]{11}$/.test(id)?id:null;
+ }catch{return null}
+}
+window.onYouTubeIframeAPIReady=()=>{ytReady=true};
+function showPlayer(mode){
+ $("youtube").style.display=mode==="youtube"?"block":"none";
+ local.style.display=mode==="local"?"block":"none";
+ $("emptyVideo").style.display=mode==="empty"?"grid":"none";
+ if(mode==="local"){vertical.style.display="block";$("previewPlaceholder").style.display="none";}
+ else {vertical.style.display="none";$("previewPlaceholder").style.display="grid";}
+}
+$("loadYt").onclick=()=>{
+ const id=videoId($("ytUrl").value.trim());
+ if(!id)return status("Enter a valid YouTube video URL",true);
+ if(!ytReady||!window.YT||!YT.Player)return status("YouTube API is loading; try again",true);
+ showPlayer("youtube");local.pause();duration=0;
+ if(ytPlayer&&ytPlayer.destroy)ytPlayer.destroy();
+ $("youtube").innerHTML="";
+ ytPlayer=new YT.Player("youtube",{videoId:id,playerVars:{playsinline:1,rel:0},events:{onReady:e=>{
+ duration=e.target.getDuration()||0;$("seek").max=duration||1;updateRange();status("YouTube preview ready. Export requires a separately imported owned video.");
+ },onStateChange:e=>{if(e.data===1){duration=e.target.getDuration()||duration;}}}});
+};
+function seekTo(s){
+ const t=clamp(s,0,effectiveDuration()||1e9);
+ if(local.style.display==="block"){local.currentTime=t;vertical.currentTime=t;}
+ else if(ytPlayer&&ytPlayer.seekTo)ytPlayer.seekTo(t,true);
+}
+$("markStart").onclick=()=>{$("start").value=current().toFixed(2);updateRange()};
+$("markEnd").onclick=()=>{$("end").value=current().toFixed(2);adjustEnd()};
+$("start").oninput=updateRange;$("maxDuration").oninput=updateRange;$("end").oninput=adjustEnd;
+$("seek").oninput=()=>seekTo(seconds($("seek").value));
+function clipFromForm(){
+ const {start,end}=getBounds(),limit=effectiveDuration();
+ if(!limit)return status("Load a video first",true),null;
+ if(end<=start)return status("End must follow start",true),null;
+ if(end-start>maxLength()+.001)return status("Clip exceeds maximum duration",true),null;
+ return {id:crypto.randomUUID(),start,end,title:$("clipTitle").value.trim()||"Highlight",caption:$("caption").value,quality:+$("quality").value,crop:$("crop").value,burnCaption:$("burnCaption").checked,maxSeconds:maxLength()};
+}
+$("addClip").onclick=()=>{const clip=clipFromForm();if(!clip)return;clips.push(clip);selected=clip.id;paint();status("Clip added")};
+function paint(){
+ $("clipCount").textContent=String(clips.length);
+ $("clipList").replaceChildren();$("markers").replaceChildren();
+ if(!clips.length){const p=document.createElement("p");p.className="muted";p.textContent="No clips yet. Mark a start, then add one.";$("clipList").append(p)}
+ for(const clip of clips){
+ const row=document.createElement("div");row.className="clip-row"+(clip.id===selected?" selected":"");
+ const info=document.createElement("div"),title=document.createElement("strong"),meta=document.createElement("p");
+ title.textContent=clip.title;meta.textContent=stamp(clip.start)+" – "+stamp(clip.end)+" · "+(clip.end-clip.start).toFixed(1)+"s";
+ info.append(title,meta);const actions=document.createElement("div");actions.className="actions";
+ const pick=document.createElement("button");pick.className="subtle";pick.textContent="Edit";pick.onclick=()=>selectClip(clip.id);
+ const del=document.createElement("button");del.className="subtle";del.textContent="Remove";del.onclick=()=>{clips=clips.filter(c=>c.id!==clip.id);if(selected===clip.id)selected=null;paint()};
+ actions.append(pick,del);row.append(info,actions);$("clipList").append(row);
+ const limit=effectiveDuration();if(limit){const marker=document.createElement("span");marker.style.left=(clip.start/limit*100)+"%";marker.style.width=((clip.end-clip.start)/limit*100)+"%";$("markers").append(marker)}
+ }
+}
+function selectClip(id){
+ const clip=clips.find(c=>c.id===id);if(!clip)return;
+ selected=id;$("start").value=clip.start;$("maxDuration").value=clip.maxSeconds;$("end").value=clip.end;
+ $("clipTitle").value=clip.title;$("caption").value=clip.caption;$("quality").value=String(clip.quality);
+ $("crop").value=clip.crop;$("burnCaption").checked=clip.burnCaption;
+ adjustEnd();seekTo(clip.start);paint();updatePreview();
+}
+function updatePreview(){
+ $("captionPreview").textContent=$("caption").value;
+ $("verticalVideo").parentElement.classList.toggle("fit",$("crop").value==="pad");
+}
+$("caption").oninput=updatePreview;$("crop").onchange=updatePreview;
+$("importAi").onclick=()=>{
+ let data;try{data=JSON.parse($("aiJson").value)}catch{return status("Invalid JSON",true)}
+ if(!Array.isArray(data))return status("Expected an array of clips",true);
+ const limit=effectiveDuration();if(!limit)return status("Load a video before importing suggestions",true);
+ let added=0;
+ for(const item of data.slice(0,100)){
+ if(!item||typeof item!=="object")continue;
+ const start=seconds(item.start,NaN),rawEnd=seconds(item.end,NaN);
+ if(!Number.isFinite(start)||start<0||start>=limit)continue;
+ const end=clamp(Number.isFinite(rawEnd)?rawEnd:start+maxLength(),start,Math.min(limit,start+maxLength()));
+ if(end<=start)continue;
+ clips.push({id:crypto.randomUUID(),start,end,title:String(item.title||"AI highlight").slice(0,100),caption:String(item.caption||"").slice(0,250),quality:1080,crop:"crop",burnCaption:false,maxSeconds:maxLength()});added++;
+ }
+ paint();status("Imported "+added+" clip(s). Review timestamps before exporting.");
+};
+async function clearSource(){
+ if(sourceId){try{await fetch("/api/source/"+sourceId,{method:"DELETE"})}catch{}sourceId=null}
+ if(sourceObjectUrl){URL.revokeObjectURL(sourceObjectUrl);sourceObjectUrl=null}
+ sourceDuration=0;local.removeAttribute("src");vertical.removeAttribute("src");local.load();vertical.load();
+ $("sourceInfo").textContent="No local source · YouTube is preview-only";
+ if(local.style.display==="block")showPlayer("empty");
+}
+$("clearSource").onclick=()=>{clearSource();status("Local source cleared")};
+$("localFile").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ if(file.size>2*1024**3)return status("File exceeds 2 GiB",true);
+ await clearSource();status("Uploading owned video…");
+ const fd=new FormData();fd.append("file",file);
+ try{const response=await fetch("/api/source",{method:"POST",body:fd});const data=await response.json();
+ if(!response.ok)throw Error(data.detail||"Upload failed");
+ sourceId=data.source_id;sourceDuration=data.duration;
+ sourceObjectUrl=URL.createObjectURL(file);
+ local.src=sourceObjectUrl;vertical.src=sourceObjectUrl;showPlayer("local");
+ $("sourceInfo").textContent=file.name+" · "+stamp(sourceDuration);
+ $("seek").max=String(sourceDuration);updateRange();paint();updatePreview();status("Owned video ready for preview and export");
+ }catch(err){status(err.message,true)}
+};
+local.ontimeupdate=()=>{if(local.style.display==="block"){vertical.currentTime=local.currentTime;syncTime()}};
+function syncTime(){
+ const t=current(),max=effectiveDuration();$("timeLabel").textContent=stamp(t)+" / "+stamp(max);
+ if(document.activeElement!==$("seek")){$("seek").max=String(max||1);$("seek").value=String(t)}
+}
+setInterval(syncTime,300);
+async function exportOne(clip){
+ if(!sourceId)return status("Import an owned video file before exporting",true);
+ if(busy)return;
+ busy=true;$("exportClip").disabled=true;$("exportAll").disabled=true;
+ status("Encoding "+clip.title+"…");
+ try{
+ const response=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},
+ body:JSON.stringify({source_id:sourceId,start:clip.start,end:clip.end,max_seconds:clip.maxSeconds,quality:clip.quality,crop:clip.crop,caption:clip.caption,burn_caption:clip.burnCaption,name:clip.title})});
+ if(!response.ok){const data=await response.json();throw Error(data.detail||"Export failed")}
+ const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=(clip.title.replace(/[^a-zA-Z0-9_-]/g,"-")||"clip")+".mp4";a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),30000);status("Export complete: "+a.download);
+ }catch(err){status(err.message,true)}finally{busy=false;$("exportClip").disabled=false;$("exportAll").disabled=false}
+}
+$("exportClip").onclick=async()=>{const clip=clipFromForm();if(clip)await exportOne(clip)};
+$("exportAll").onclick=async()=>{
+ if(!sourceId)return status("Import an owned video first",true);
+ if(!clips.length)return status("Add clips first",true);
+ for(const clip of clips){
+ // exportOne controls busy per clip, but browser may ask to allow multiple downloads.
+ await exportOne(clip);
+ }
+};
+window.addEventListener("beforeunload",()=>{if(sourceId)navigator.sendBeacon&&navigator.sendBeacon("/api/health")});
+updateRange();updatePreview();

@@ -1,86 +1,11 @@
-# Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.pyd
-*.so
-.Python
-
-# Virtual environment
-venv/
 .venv/
-env/
-ENV/
-
-# Dependencies
-pip-wheel-metadata/
-
-# Environment variables and API keys
+venv/
 .env
-.env.*
-!.env.example
-
-# Flask
-instance/
-.webassets-cache/
-
-# Local workspace and downloaded media
-workspace/
+.pytest_cache/
 uploads/
-downloads/
-outputs/
-previews/
-temp/
-audio/
-clips/
-jobs/
-
-# Video and audio files
+exports/
 *.mp4
 *.mov
-*.mkv
-*.avi
 *.webm
-*.m4v
-*.mp3
-*.wav
-*.m4a
-*.aac
-*.flac
-
-# Generated subtitles
-*.srt
-*.vtt
-*.ass
-
-# Logs
-*.log
-logs/
-
-# Cache and temporary files
-.cache/
-*.tmp
-*.temp
-*.bak
-
-# IDE and editor
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS files
-.DS_Store
-Thumbs.db
-Desktop.ini
-
-# Test and coverage
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Private recovery snapshot
-/.rebuild-backup/
-_backup_before_pipeline*/
-
-/.rebuild-reference/
