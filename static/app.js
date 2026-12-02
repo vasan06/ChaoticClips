@@ -5,25 +5,30 @@ let ytPlayer=null, ytReady=false, sourceId=null, sourceDuration=0, duration=0, c
 const local=$("localVideo"), vertical=$("verticalVideo");
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const seconds=(v, fallback=0)=>{ const n=Number(v);return Number.isFinite(n)?n:fallback; };
+const parseTime=v=>{const p=String(v).trim().split(":");if(p.length>3||p.some(x=>!/^\d+(\.\d+)?$/.test(x)))return NaN;const n=p.map(Number);if(p.length>1&&n.slice(1).some(x=>x>=60))return NaN;return n.reduce((a,b)=>a*60+b,0)};
+const inputTime=s=>{s=Math.max(0,s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=(s%60).toFixed(s%1?2:0).padStart(2,"0");return h?String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+sec:String(m).padStart(2,"0")+":"+sec};
 const stamp=s=>{s=Math.floor(Math.max(0,s));return [Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,"0")).join(":");};
 const status=(text,error=false)=>{$("message").textContent=text;$("message").style.color=error?"#ff9f9f":"#9cbbff"};
 const current=()=> local.style.display==="block"?local.currentTime:(ytReady && ytPlayer && ytPlayer.getCurrentTime?ytPlayer.getCurrentTime():0);
 const effectiveDuration=()=>local.style.display==="block"?sourceDuration:duration;
 const maxLength=()=>clamp(seconds($("maxDuration").value,45),1,180);
-const getBounds=()=>{const limit=effectiveDuration();const start=clamp(seconds($("start").value),0,limit>0?limit:1e9);const end=clamp(seconds($("end").value),start,limit>0?limit:1e9);return {start,end};};
+const getBounds=()=>{const limit=effectiveDuration();const start=clamp(parseTime($("start").value),0,limit>0?limit:1e9);const end=clamp(parseTime($("end").value),start,limit>0?limit:1e9);return {start,end};};
 function updateRange(){
  const limit=effectiveDuration(), max=maxLength();$("maxDuration").value=String(max);
- let start=clamp(seconds($("start").value),0,Math.max(0,limit||1e9));
+ let start=clamp(parseTime($("start").value),0,Math.max(0,limit||1e9));
+ if(!Number.isFinite(start))return status("Start must be MM:SS or HH:MM:SS",true);
  if(limit>0&&start>=limit)start=Math.max(0,limit-.1);
- $("start").value=String(+start.toFixed(2));
+ $("start").value=inputTime(start);
  const end=limit>0?Math.min(start+max,limit):start+max;
- $("end").value=String(+end.toFixed(2));
+ $("end").value=inputTime(end);
  $("calculated").textContent="Start "+stamp(start)+" → End "+stamp(end)+" · "+(end-start).toFixed(1)+"s (maximum "+max+"s)";
 }
 function adjustEnd(){
- const start=seconds($("start").value),limit=effectiveDuration()||1e9;
- const end=clamp(seconds($("end").value),start,Math.min(start+maxLength(),limit));
- $("end").value=String(+end.toFixed(2));
+ const start=parseTime($("start").value),limit=effectiveDuration()||1e9;
+ if(!Number.isFinite(start))return status("Invalid start timestamp",true);
+ const end=clamp(parseTime($("end").value),start,Math.min(start+maxLength(),limit));
+ if(!Number.isFinite(end))return status("Invalid end timestamp",true);
+ $("end").value=inputTime(end);
  $("calculated").textContent="Selected duration: "+(end-start).toFixed(1)+"s (maximum "+maxLength()+"s)";
 }
 function videoId(url){
@@ -60,13 +65,15 @@ function seekTo(s){
  if(local.style.display==="block"){local.currentTime=t;vertical.currentTime=t;}
  else if(ytPlayer&&ytPlayer.seekTo)ytPlayer.seekTo(t,true);
 }
-$("markStart").onclick=()=>{$("start").value=current().toFixed(2);updateRange()};
-$("markEnd").onclick=()=>{$("end").value=current().toFixed(2);adjustEnd()};
+$("markStart").onclick=()=>{$("start").value=inputTime(current());updateRange()};
+$("markEnd").onclick=()=>{$("end").value=inputTime(current());adjustEnd()};
 $("start").oninput=updateRange;$("maxDuration").oninput=updateRange;$("end").oninput=adjustEnd;
 $("seek").oninput=()=>seekTo(seconds($("seek").value));
 function clipFromForm(){
  const {start,end}=getBounds(),limit=effectiveDuration();
  if(!limit)return status("Load a video first",true),null;
+ if(!Number.isFinite(start)||!Number.isFinite(end))return status("Enter valid timestamps: MM:SS or HH:MM:SS",true),null;
+ if(start<0||start>=limit||end>limit+.05)return status("Clip must be inside video duration",true),null;
  if(end<=start)return status("End must follow start",true),null;
  if(end-start>maxLength()+.001)return status("Clip exceeds maximum duration",true),null;
  return {id:crypto.randomUUID(),start,end,title:$("clipTitle").value.trim()||"Highlight",caption:$("caption").value,quality:+$("quality").value,crop:$("crop").value,burnCaption:$("burnCaption").checked,maxSeconds:maxLength()};
@@ -89,7 +96,7 @@ function paint(){
 }
 function selectClip(id){
  const clip=clips.find(c=>c.id===id);if(!clip)return;
- selected=id;$("start").value=clip.start;$("maxDuration").value=clip.maxSeconds;$("end").value=clip.end;
+ selected=id;$("start").value=inputTime(clip.start);$("maxDuration").value=clip.maxSeconds;$("end").value=inputTime(clip.end);
  $("clipTitle").value=clip.title;$("caption").value=clip.caption;$("quality").value=String(clip.quality);
  $("crop").value=clip.crop;$("burnCaption").checked=clip.burnCaption;
  adjustEnd();seekTo(clip.start);paint();updatePreview();
@@ -106,7 +113,7 @@ $("importAi").onclick=()=>{
  let added=0;
  for(const item of data.slice(0,100)){
  if(!item||typeof item!=="object")continue;
- const start=seconds(item.start,NaN),rawEnd=seconds(item.end,NaN);
+ const start=parseTime(item.start),rawEnd=item.end==null?NaN:parseTime(item.end);
  if(!Number.isFinite(start)||start<0||start>=limit)continue;
  const end=clamp(Number.isFinite(rawEnd)?rawEnd:start+maxLength(),start,Math.min(limit,start+maxLength()));
  if(end<=start)continue;
@@ -143,14 +150,14 @@ function syncTime(){
 }
 setInterval(syncTime,300);
 async function exportOne(clip){
- if(!sourceId)return status("Import an owned video file before exporting",true);
+ if(!sourceId)return status("YouTube URL is preview-only. Import an owned video file to export MP4.",true);
  if(busy)return;
  busy=true;$("exportClip").disabled=true;$("exportAll").disabled=true;
  status("Encoding "+clip.title+"…");
  try{
  const response=await fetch("/api/export",{method:"POST",headers:{"Content-Type":"application/json"},
  body:JSON.stringify({source_id:sourceId,start:clip.start,end:clip.end,max_seconds:clip.maxSeconds,quality:clip.quality,crop:clip.crop,caption:clip.caption,burn_caption:clip.burnCaption,name:clip.title})});
- if(!response.ok){const data=await response.json();throw Error(data.detail||"Export failed")}
+ if(!response.ok){let data={};try{data=await response.json()}catch{}throw Error(typeof data.detail==="string"?data.detail:("Export HTTP "+response.status+"; check FFmpeg and uploaded source"))}
  const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download=(clip.title.replace(/[^a-zA-Z0-9_-]/g,"-")||"clip")+".mp4";a.click();
  setTimeout(()=>URL.revokeObjectURL(url),30000);status("Export complete: "+a.download);
@@ -158,7 +165,7 @@ async function exportOne(clip){
 }
 $("exportClip").onclick=async()=>{const clip=clipFromForm();if(clip)await exportOne(clip)};
 $("exportAll").onclick=async()=>{
- if(!sourceId)return status("Import an owned video first",true);
+ if(!sourceId)return status("Import an owned video first; YouTube previews cannot be exported.",true);
  if(!clips.length)return status("Add clips first",true);
  for(const clip of clips){
  // exportOne controls busy per clip, but browser may ask to allow multiple downloads.
