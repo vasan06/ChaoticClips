@@ -13,7 +13,10 @@
   <section class="panel player-panel"><div class="heading"><h2>Source preview</h2><span id="timeLabel">00:00 / 00:00</span></div>
     <div class="video-shell"><div id="youtube"></div><video id="localVideo" controls playsinline></video><div id="emptyVideo" class="empty"><span>▶</span><p>Paste a URL or import an owned video</p></div></div>
     <div class="transport"><button id="markStart">Mark start at playhead</button><button class="subtle" id="markEnd">Set end at playhead</button><button class="subtle" id="addClip">＋ Add clip</button></div>
-    <div class="timeline"><div class="heading"><h2>Timeline</h2><span class="muted">Click to seek</span></div><input type="range" id="seek" min="0" max="1" value="0" step="0.1"><div id="markers"></div></div>
+    <div class="timeline"><div class="heading"><h2>Timeline</h2><span class="muted">Drag to seek · click clip to preview</span></div>
+<div class="timeline-ruler" id="timelineRuler" aria-hidden="true"></div>
+<input type="range" id="seek" min="0" max="1" value="0" step="0.1" aria-label="Video timeline seek"><div id="markers"></div>
+<div class="timeline-actions"><button class="subtle" id="previewClip" type="button">▶ Preview marked clip</button><button class="subtle" id="stopPreview" type="button">■ Stop preview</button><label for="jumpTime">Jump to</label><input id="jumpTime" type="text" placeholder="15:30"><button class="subtle" id="jumpButton" type="button">Go</button></div></div>
     <div class="clip-settings"><div><label for="start">Start (MM:SS / HH:MM:SS)</label><input id="start" type="text" value="00:00" placeholder="15:30"></div><div><label for="maxDuration">Max clip length (seconds)</label><input id="maxDuration" type="number" min="1" max="180" value="45"></div><div><label for="end">End (MM:SS / HH:MM:SS)</label><input id="end" type="text" value="00:45" placeholder="16:15"></div></div>
     <p class="muted" id="calculated">End point auto-calculates from start + max seconds.</p>
   </section>
@@ -24,11 +27,11 @@
     <label class="check"><input type="checkbox" id="burnCaption"> Burn caption into export</label>
     <div class="two"><div><label for="quality">Export quality</label><select id="quality"><option value="1080">1080p</option><option value="720">720p</option></select></div><div><label for="crop">Framing</label><select id="crop"><option value="crop">Fill (center crop)</option><option value="pad">Fit (black bars)</option></select></div></div>
     <button id="exportClip" class="full">↓ Export selected clip</button>
-    <p class="muted small">Export requires importing your own authorized video file. A YouTube URL is preview-only. Check FFmpeg/ffprobe are installed.</p>
+    <p class="muted small" id="exportHelp">YouTube URLs allow streaming preview and clip selection, but the embedded player cannot export a video. To download MP4, import a matching video file you own/have permission to edit above. FFmpeg is also required.</p><p class="muted small" id="exportReady">Checking export readiness…</p>
   </aside>
 </div>
 <section class="panel bottom"><div class="heading"><h2>Clip queue <span id="clipCount" class="tag">0</span></h2><button id="exportAll" class="subtle">↓ Export all</button></div><div id="clipList" class="clip-list"><p class="muted">No clips yet. Mark a start, then add one.</p></div>
-  <details><summary>Import AI suggestions (JSON)</summary><p class="muted small">Array of clips with start, end, title and optional caption. Example: [{"start":"15:30","end":"16:10","title":"Hook"}]</p><textarea id="aiJson" rows="4" placeholder='[{"start":75,"end":110,"title":"Hook"}]'></textarea><button id="importAi">Import suggestions</button></details>
+  <details><summary>Import AI suggestions (JSON)</summary><p class="muted small">Paste valid JSON (double quotes required). Example: [{"start":"15:30","end":"16:10","title":"Hook"}]. Numeric seconds are supported too.</p><textarea id="aiJson" rows="4" placeholder='[{"start":"04:30","end":"05:00","title":"Highlight"}]'></textarea><button id="importAi">Import suggestions</button></details>
   <p id="message" role="status" aria-live="polite"></p>
 </section>
 </main><script src="https://www.youtube.com/iframe_api"></script><script src="/static/app.js"></script></body></html>

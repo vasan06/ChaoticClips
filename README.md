@@ -54,3 +54,7 @@ MIT (see LICENSE).
 - Open `/api/health` to check whether `ffmpeg` and `ffprobe` are installed on the computer running the server.
 - If the file duration is shorter than your marked clip, adjust the timestamps to fit it.
 - The interface now accepts `15:30` and `01:15:30` timestamp formats, as well as numeric seconds for AI-imported suggestions.
+
+## Preview controls & timestamps
+
+The timeline now has time tick labels, a jump-to-timestamp field, and a **Preview marked clip** action. Click the preview action to play the selected interval in the source YouTube embedded player (or your local source) and stop automatically at the end. The embedded YouTube video does not expose frames to the vertical preview or MP4 export. An uploaded matching authorized source file is needed to export. If your URL-only workflow is the goal, YouTube's embedded player and API cannot support direct downloading.
