@@ -21,7 +21,7 @@ Or run `run.bat` on Windows after installing FFmpeg and Python.
 ## How it works
 
 1. Paste a YouTube URL; its video plays via the YouTube IFrame API. **No YouTube content is downloaded**.
-2. Select a start point and maximum clip duration in seconds. The end point is calculated automatically (clamped to video duration).
+2. Enter start/end times as MM:SS or HH:MM:SS, e.g. 15:30. Set maximum clip duration in seconds; the end point auto-calculates and clamps to video duration.
 3. Mark multiple clips; optionally paste AI suggestions as JSON: `[{"start":75,"end":120,"title":"Highlight","caption":"On-screen caption"}]`.
 4. Import an original local MP4/WebM/MOV that you have permission to edit to enable frame-accurate 9:16 preview and MP4 export. It should match the timing of the referenced video. A YouTube iframe alone does not expose media pixels to an editor or exporter.
 5. Preview your crop, select 720p or 1080p, choose whether to burn captions, then export clips individually or all at once.
@@ -47,3 +47,10 @@ python -m unittest discover -s tests -v
 ## License
 
 MIT (see LICENSE).
+
+## Export troubleshooting
+
+- Pasting a YouTube URL supports **preview only**. To save clips, upload an original video file you own or are authorized to edit (the video must match the selected timestamps).
+- Open `/api/health` to check whether `ffmpeg` and `ffprobe` are installed on the computer running the server.
+- If the file duration is shorter than your marked clip, adjust the timestamps to fit it.
+- The interface now accepts `15:30` and `01:15:30` timestamp formats, as well as numeric seconds for AI-imported suggestions.
