@@ -14,7 +14,7 @@
     <div class="video-shell"><div id="youtube"></div><video id="localVideo" controls playsinline></video><div id="emptyVideo" class="empty"><span>▶</span><p>Paste a URL or import an owned video</p></div></div>
     <div class="transport"><button id="markStart">Mark start at playhead</button><button class="subtle" id="markEnd">Set end at playhead</button><button class="subtle" id="addClip">＋ Add clip</button></div>
     <div class="timeline"><div class="heading"><h2>Timeline</h2><span class="muted">Click to seek</span></div><input type="range" id="seek" min="0" max="1" value="0" step="0.1"><div id="markers"></div></div>
-    <div class="clip-settings"><div><label for="start">Start (seconds)</label><input id="start" type="number" min="0" step="0.1" value="0"></div><div><label for="maxDuration">Max clip length (seconds)</label><input id="maxDuration" type="number" min="1" max="180" value="45"></div><div><label for="end">End (seconds)</label><input id="end" type="number" min="0" step="0.1" value="45"></div></div>
+    <div class="clip-settings"><div><label for="start">Start (MM:SS / HH:MM:SS)</label><input id="start" type="text" value="00:00" placeholder="15:30"></div><div><label for="maxDuration">Max clip length (seconds)</label><input id="maxDuration" type="number" min="1" max="180" value="45"></div><div><label for="end">End (MM:SS / HH:MM:SS)</label><input id="end" type="text" value="00:45" placeholder="16:15"></div></div>
     <p class="muted" id="calculated">End point auto-calculates from start + max seconds.</p>
   </section>
   <aside class="panel editor-panel"><div class="heading"><h2>9:16 preview</h2><span class="tag">Shorts / Reels</span></div>
@@ -24,11 +24,11 @@
     <label class="check"><input type="checkbox" id="burnCaption"> Burn caption into export</label>
     <div class="two"><div><label for="quality">Export quality</label><select id="quality"><option value="1080">1080p</option><option value="720">720p</option></select></div><div><label for="crop">Framing</label><select id="crop"><option value="crop">Fill (center crop)</option><option value="pad">Fit (black bars)</option></select></div></div>
     <button id="exportClip" class="full">↓ Export selected clip</button>
-    <p class="muted small">Exports require an uploaded file you have rights to edit. YouTube preview alone cannot be exported.</p>
+    <p class="muted small">Export requires importing your own authorized video file. A YouTube URL is preview-only. Check FFmpeg/ffprobe are installed.</p>
   </aside>
 </div>
 <section class="panel bottom"><div class="heading"><h2>Clip queue <span id="clipCount" class="tag">0</span></h2><button id="exportAll" class="subtle">↓ Export all</button></div><div id="clipList" class="clip-list"><p class="muted">No clips yet. Mark a start, then add one.</p></div>
-  <details><summary>Import AI suggestions (JSON)</summary><p class="muted small">Array of clips with start, end, title and optional caption. Example: [{"start":75,"end":110,"title":"Hook"}]</p><textarea id="aiJson" rows="4" placeholder='[{"start":75,"end":110,"title":"Hook"}]'></textarea><button id="importAi">Import suggestions</button></details>
+  <details><summary>Import AI suggestions (JSON)</summary><p class="muted small">Array of clips with start, end, title and optional caption. Example: [{"start":"15:30","end":"16:10","title":"Hook"}]</p><textarea id="aiJson" rows="4" placeholder='[{"start":75,"end":110,"title":"Hook"}]'></textarea><button id="importAi">Import suggestions</button></details>
   <p id="message" role="status" aria-live="polite"></p>
 </section>
 </main><script src="https://www.youtube.com/iframe_api"></script><script src="/static/app.js"></script></body></html>
