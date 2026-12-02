@@ -2,6 +2,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 let ytPlayer=null, ytReady=false, sourceId=null, sourceDuration=0, duration=0, clips=[], selected=null, busy=false, sourceObjectUrl=null;
+let previewEnd=null, lastPlayerMode="empty";
 const local=$("localVideo"), vertical=$("verticalVideo");
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const seconds=(v, fallback=0)=>{ const n=Number(v);return Number.isFinite(n)?n:fallback; };
@@ -43,6 +44,7 @@ function videoId(url){
 }
 window.onYouTubeIframeAPIReady=()=>{ytReady=true};
 function showPlayer(mode){
+ lastPlayerMode=mode;
  $("youtube").style.display=mode==="youtube"?"block":"none";
  local.style.display=mode==="local"?"block":"none";
  $("emptyVideo").style.display=mode==="empty"?"grid":"none";
@@ -57,7 +59,7 @@ $("loadYt").onclick=()=>{
  if(ytPlayer&&ytPlayer.destroy)ytPlayer.destroy();
  $("youtube").innerHTML="";
  ytPlayer=new YT.Player("youtube",{videoId:id,playerVars:{playsinline:1,rel:0},events:{onReady:e=>{
- duration=e.target.getDuration()||0;$("seek").max=duration||1;updateRange();status("YouTube preview ready. Export requires a separately imported owned video.");
+ duration=e.target.getDuration()||0;$("seek").max=duration||1;updateRange();renderTimeline();status("YouTube preview ready. Export requires a separately imported owned video.");
  },onStateChange:e=>{if(e.data===1){duration=e.target.getDuration()||duration;}}}});
 };
 function seekTo(s){
@@ -69,6 +71,43 @@ $("markStart").onclick=()=>{$("start").value=inputTime(current());updateRange()}
 $("markEnd").onclick=()=>{$("end").value=inputTime(current());adjustEnd()};
 $("start").oninput=updateRange;$("maxDuration").oninput=updateRange;$("end").oninput=adjustEnd;
 $("seek").oninput=()=>seekTo(seconds($("seek").value));
+function updateRuler(){
+ const d=effectiveDuration(),r=$("timelineRuler");
+ r.replaceChildren();
+ if(!d)return;
+ const slots= d<=900?5:d<=3600?7:9;
+ for(let i=0;i<slots;i++){
+  const pos=i/(slots-1),n=document.createElement("span");
+  n.textContent=stamp(d*pos);n.style.left=(pos*100)+"%";
+  n.style.transform=i===0?"translateX(0)":i===slots-1?"translateX(-100%)":"translateX(-50%)";
+  r.append(n);
+ }
+}
+$("jumpButton").onclick=()=>{
+ const t=parseTime($("jumpTime").value);
+ if(!Number.isFinite(t)||t<0||t>effectiveDuration())return status("Enter a timestamp within the video, e.g. 15:30",true);
+ seekTo(t);status("Jumped to "+inputTime(t));
+};
+$("jumpTime").addEventListener("keydown",e=>{if(e.key==="Enter")$("jumpButton").click()});
+function stopClipPreview(){
+ previewEnd=null;
+ if(lastPlayerMode==="local")local.pause();
+ else if(ytPlayer&&ytPlayer.pauseVideo)ytPlayer.pauseVideo();
+}
+$("stopPreview").onclick=()=>{stopClipPreview();status("Clip preview stopped")};
+$("previewClip").onclick=()=>{
+ const {start,end}=getBounds(),d=effectiveDuration();
+ if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start||end>d)return status("Mark a valid clip within the video first",true);
+ previewEnd=end;seekTo(start);
+ if(lastPlayerMode==="local"){local.play().catch(()=>status("Press play in the video to preview",true))}
+ else if(ytPlayer&&ytPlayer.playVideo)ytPlayer.playVideo();
+ else status("Load a video first",true);
+};
+function renderTimeline(){
+ updateRuler();
+ paint();
+}
+
 function clipFromForm(){
  const {start,end}=getBounds(),limit=effectiveDuration();
  if(!limit)return status("Load a video first",true),null;
@@ -101,13 +140,21 @@ function selectClip(id){
  $("crop").value=clip.crop;$("burnCaption").checked=clip.burnCaption;
  adjustEnd();seekTo(clip.start);paint();updatePreview();
 }
+async function updateExportReady(){
+ const el=$("exportReady");
+ if(!sourceId){el.textContent="Export unavailable: no local source file imported.";return}
+ el.textContent="Checking FFmpeg…";
+ try{const r=await fetch("/api/health"),j=await r.json();
+ el.textContent=!j.ffmpeg||!j.ffprobe?"Export unavailable: install FFmpeg and ffprobe on the server PATH.":"Ready to export from uploaded local video.";
+ }catch{el.textContent="Could not check export service. Is the backend running?"}
+}
 function updatePreview(){
  $("captionPreview").textContent=$("caption").value;
  $("verticalVideo").parentElement.classList.toggle("fit",$("crop").value==="pad");
 }
 $("caption").oninput=updatePreview;$("crop").onchange=updatePreview;
 $("importAi").onclick=()=>{
- let data;try{data=JSON.parse($("aiJson").value)}catch{return status("Invalid JSON",true)}
+ let data;try{data=JSON.parse($("aiJson").value)}catch{return status("Invalid JSON. Use double quotes around keys/text, e.g. [{\"start\":\"04:30\",\"end\":\"05:00\"}]",true)}
  if(!Array.isArray(data))return status("Expected an array of clips",true);
  const limit=effectiveDuration();if(!limit)return status("Load a video before importing suggestions",true);
  let added=0;
@@ -127,6 +174,7 @@ async function clearSource(){
  sourceDuration=0;local.removeAttribute("src");vertical.removeAttribute("src");local.load();vertical.load();
  $("sourceInfo").textContent="No local source · YouTube is preview-only";
  if(local.style.display==="block")showPlayer("empty");
+ updateExportReady();renderTimeline();
 }
 $("clearSource").onclick=()=>{clearSource();status("Local source cleared")};
 $("localFile").onchange=async e=>{
@@ -138,19 +186,22 @@ $("localFile").onchange=async e=>{
  if(!response.ok)throw Error(data.detail||"Upload failed");
  sourceId=data.source_id;sourceDuration=data.duration;
  sourceObjectUrl=URL.createObjectURL(file);
+ updateExportReady();
  local.src=sourceObjectUrl;vertical.src=sourceObjectUrl;showPlayer("local");
  $("sourceInfo").textContent=file.name+" · "+stamp(sourceDuration);
- $("seek").max=String(sourceDuration);updateRange();paint();updatePreview();status("Owned video ready for preview and export");
+ $("seek").max=String(sourceDuration);updateRange();renderTimeline();updatePreview();status("Owned video ready for preview and export");
  }catch(err){status(err.message,true)}
 };
 local.ontimeupdate=()=>{if(local.style.display==="block"){vertical.currentTime=local.currentTime;syncTime()}};
 function syncTime(){
+ if(previewEnd!==null && current()>=previewEnd-0.1){stopClipPreview();status("Clip preview finished")};
  const t=current(),max=effectiveDuration();$("timeLabel").textContent=stamp(t)+" / "+stamp(max);
+ if(lastPlayerMode==="youtube"&&max>0&&$("timelineRuler").children.length===0)updateRuler();
  if(document.activeElement!==$("seek")){$("seek").max=String(max||1);$("seek").value=String(t)}
 }
 setInterval(syncTime,300);
 async function exportOne(clip){
- if(!sourceId)return status("YouTube URL is preview-only. Import an owned video file to export MP4.",true);
+ if(!sourceId)return status("Import a matching video file you own at the top of the page first. YouTube embed playback cannot be exported.",true);
  if(busy)return;
  busy=true;$("exportClip").disabled=true;$("exportAll").disabled=true;
  status("Encoding "+clip.title+"…");
@@ -173,4 +224,4 @@ $("exportAll").onclick=async()=>{
  }
 };
 window.addEventListener("beforeunload",()=>{if(sourceId)navigator.sendBeacon&&navigator.sendBeacon("/api/health")});
-updateRange();updatePreview();
+updateRange();updatePreview();updateExportReady();
