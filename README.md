@@ -58,3 +58,19 @@ MIT (see LICENSE).
 ## Preview controls & timestamps
 
 The timeline now has time tick labels, a jump-to-timestamp field, and a **Preview marked clip** action. Click the preview action to play the selected interval in the source YouTube embedded player (or your local source) and stop automatically at the end. The embedded YouTube video does not expose frames to the vertical preview or MP4 export. An uploaded matching authorized source file is needed to export. If your URL-only workflow is the goal, YouTube's embedded player and API cannot support direct downloading.
+
+## V3 — desktop and mobile editing workflow
+
+**Desktop:** Run `run.bat` or `uvicorn app:app --host 127.0.0.1 --port 8000` and open `http://127.0.0.1:8000`.
+
+**Phone on the same trusted Wi-Fi network:** Run `run-mobile.bat`. Find your PC IPv4 address using `ipconfig` and visit `http://YOUR_PC_IP:8000` from the phone. If Windows Firewall asks, allow Python only on **Private networks**; do not expose this unauthenticated development server to the public internet.
+
+1. Paste a YouTube URL and choose **Load preview**. The reference plays using the YouTube IFrame API; it is not downloaded. Some publishers disallow embedding, so playback may be unavailable for some videos.
+2. Enter timestamps as `15:30` or `01:15:30`; use the timeline ruler, selected-range indicator, **Jump to** field, and **Preview marked clip**.
+3. Optionally import clip suggestions as JSON, using `MM:SS`, `HH:MM:SS`, or numeric seconds.
+4. For MP4 export, select **Add authorized source for MP4 export** and choose a video file you own or are permitted to edit, matching the reference's timestamps. Toggle between **YouTube reference** and **Export media** without discarding the reference URL.
+5. Inspect the 9:16 preview, choose center-crop or pad, and export a 720p/1080p MP4. Captions render with an installed font on Windows, Linux or macOS when available.
+
+**No URL-only download:** The YouTube IFrame player does not expose media bytes. Importing a permitted source file is mandatory for exports. A public third-party YouTube URL alone is not evidence of permission to download or republish.
+
+**Testing:** `pip install -r requirements-dev.txt` then `python -m unittest discover -s tests -v`. These tests generate short synthetic sample videos and verify FFmpeg video export, captions, and clip validation. Browser smoke checks at desktop and phone viewport sizes are useful but do not substitute for physical-device testing.

@@ -2,36 +2,36 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ChaoticClips Studio</title><link rel="stylesheet" href="/static/style.css"></head>
 <body>
-<header><div class="brand"><span>◈</span> ChaoticClips <small>STUDIO</small></div><span class="status">Local-first video editor</span></header>
+<header><div class="brand"><span>◈</span> ChaoticClips <small>STUDIO</small></div><span class="status">Edit with precision. Export with permission.</span></header>
 <main>
 <section class="source-panel panel">
-  <h1>Build the moments worth sharing.</h1><p class="muted">Stream a YouTube reference, mark the highlights, and export from a video file you own.</p>
+  <div class="eyebrow">THE SHORT-FORM EDITING DESK</div><h1>Find the moment. Shape the story.</h1><p class="muted">Paste a YouTube link to review and mark clips. Export an actual 9:16 MP4 using an authorized matching video file.</p><div class="workflow-steps"><span>01 · Reference</span><span>02 · Select</span><span>03 · Preview</span><span>04 · Export</span></div>
   <div class="url-row"><input id="ytUrl" placeholder="Paste a YouTube URL..." aria-label="YouTube URL"><button id="loadYt">Load preview</button></div>
-  <div class="upload-row"><label class="file-button" for="localFile">＋ Import owned video for export</label><input id="localFile" type="file" accept="video/*"><span id="sourceInfo">No local source · YouTube is preview-only</span><button class="subtle" id="clearSource">Clear source</button></div>
+  <div class="upload-row"><label class="file-button" for="localFile">＋ Add authorized source for MP4 export</label><input id="localFile" type="file" accept="video/*"><span id="sourceInfo">No export source selected (YouTube reference remains playable)</span><button class="subtle" id="clearSource">Clear source</button></div>
 </section>
 <div class="workbench">
-  <section class="panel player-panel"><div class="heading"><h2>Source preview</h2><span id="timeLabel">00:00 / 00:00</span></div>
-    <div class="video-shell"><div id="youtube"></div><video id="localVideo" controls playsinline></video><div id="emptyVideo" class="empty"><span>▶</span><p>Paste a URL or import an owned video</p></div></div>
-    <div class="transport"><button id="markStart">Mark start at playhead</button><button class="subtle" id="markEnd">Set end at playhead</button><button class="subtle" id="addClip">＋ Add clip</button></div>
+  <section class="panel player-panel"><div class="heading"><h2>Reference player <span id="playerMode" class="tag">Ready</span></h2><span id="timeLabel">00:00 / 00:00</span></div>
+    <div class="video-shell" id="videoShell"><div id="youtube"></div><video id="localVideo" controls playsinline></video><div id="emptyVideo" class="empty"><span>▶</span><p>Paste a URL or import an owned video</p></div></div>
+    <div class="source-switch"><button id="switchYoutube" class="subtle active-source" type="button" disabled>▶ YouTube reference</button><button id="switchLocal" class="subtle" type="button" disabled>▣ Export media</button></div><p id="playerHint" class="player-hint">YouTube links are for seeking and previewing. Load a video to begin.</p><div class="transport"><button id="markStart">Mark start at playhead</button><button class="subtle" id="markEnd">Set end at playhead</button><button class="subtle" id="addClip">＋ Add clip</button></div>
     <div class="timeline"><div class="heading"><h2>Timeline</h2><span class="muted">Drag to seek · click clip to preview</span></div>
 <div class="timeline-ruler" id="timelineRuler" aria-hidden="true"></div>
-<input type="range" id="seek" min="0" max="1" value="0" step="0.1" aria-label="Video timeline seek"><div id="markers"></div>
+<input type="range" id="seek" min="0" max="1" value="0" step="0.1" aria-label="Video timeline seek"><div class="selection-track"><div id="selectionBar" hidden></div></div><div class="selection-times">Selected range <strong id="selectionTimes">00:00 – 00:45</strong></div><div id="markers"></div>
 <div class="timeline-actions"><button class="subtle" id="previewClip" type="button">▶ Preview marked clip</button><button class="subtle" id="stopPreview" type="button">■ Stop preview</button><label for="jumpTime">Jump to</label><input id="jumpTime" type="text" placeholder="15:30"><button class="subtle" id="jumpButton" type="button">Go</button></div></div>
     <div class="clip-settings"><div><label for="start">Start (MM:SS / HH:MM:SS)</label><input id="start" type="text" value="00:00" placeholder="15:30"></div><div><label for="maxDuration">Max clip length (seconds)</label><input id="maxDuration" type="number" min="1" max="180" value="45"></div><div><label for="end">End (MM:SS / HH:MM:SS)</label><input id="end" type="text" value="00:45" placeholder="16:15"></div></div>
     <p class="muted" id="calculated">End point auto-calculates from start + max seconds.</p>
   </section>
   <aside class="panel editor-panel"><div class="heading"><h2>9:16 preview</h2><span class="tag">Shorts / Reels</span></div>
-    <div class="vertical-preview"><video id="verticalVideo" muted playsinline></video><div id="previewPlaceholder">Select a local video to preview framing</div><div id="captionPreview"></div></div>
+    <div class="vertical-preview"><video id="verticalVideo" muted playsinline></video><div id="previewPlaceholder">Paste a YouTube URL to review in the reference player. For a true 9:16 crop preview, add an authorized video source.</div><div id="captionPreview"></div></div><p class="preview-note">9:16 is the final exported framing. The YouTube reference player above cannot expose frames for cropping.</p>
     <label for="clipTitle">Clip title</label><input id="clipTitle" placeholder="Highlight 01" value="Highlight 01">
     <label for="caption">Caption (optional)</label><textarea id="caption" rows="2" placeholder="On-screen caption"></textarea>
     <label class="check"><input type="checkbox" id="burnCaption"> Burn caption into export</label>
     <div class="two"><div><label for="quality">Export quality</label><select id="quality"><option value="1080">1080p</option><option value="720">720p</option></select></div><div><label for="crop">Framing</label><select id="crop"><option value="crop">Fill (center crop)</option><option value="pad">Fit (black bars)</option></select></div></div>
-    <button id="exportClip" class="full">↓ Export selected clip</button>
-    <p class="muted small" id="exportHelp">YouTube URLs allow streaming preview and clip selection, but the embedded player cannot export a video. To download MP4, import a matching video file you own/have permission to edit above. FFmpeg is also required.</p><p class="muted small" id="exportReady">Checking export readiness…</p>
+    <button id="exportClip" class="full">↓ Export marked clip · MP4</button>
+    <p class="muted small" id="exportHelp">YouTube reference videos can be reviewed, but not directly downloaded via the embedded player. Add a matching media file you have permission to edit to enable real MP4 export. This is a source limitation, not a broken button.</p><p class="muted small" id="exportReady">Checking export readiness…</p>
   </aside>
 </div>
-<section class="panel bottom"><div class="heading"><h2>Clip queue <span id="clipCount" class="tag">0</span></h2><button id="exportAll" class="subtle">↓ Export all</button></div><div id="clipList" class="clip-list"><p class="muted">No clips yet. Mark a start, then add one.</p></div>
+<section class="panel bottom"><div class="heading"><h2>Clip queue <span id="clipCount" class="tag">0</span></h2><button id="exportAll" class="subtle">↓ Export all as ZIP</button></div><div id="clipList" class="clip-list"><p class="muted">No clips yet. Mark a start, then add one.</p></div>
   <details><summary>Import AI suggestions (JSON)</summary><p class="muted small">Paste valid JSON (double quotes required). Example: [{"start":"15:30","end":"16:10","title":"Hook"}]. Numeric seconds are supported too.</p><textarea id="aiJson" rows="4" placeholder='[{"start":"04:30","end":"05:00","title":"Highlight"}]'></textarea><button id="importAi">Import suggestions</button></details>
   <p id="message" role="status" aria-live="polite"></p>
 </section>
-</main><script src="https://www.youtube.com/iframe_api"></script><script src="/static/app.js"></script></body></html>
+</main><script src="/static/app.js"></script><script src="https://www.youtube.com/iframe_api" async></script></body></html>

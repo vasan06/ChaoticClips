@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import uuid
+import zipfile
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -149,14 +150,28 @@ def render(options: ExportOptions, source_path: Path, destination: Path, duratio
         filters = [f"scale={width}:{height}:force_original_aspect_ratio=decrease",
                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:black", "setsar=1"]
     caption_file = None
+    # Always pass an installed font path: some Windows FFmpeg builds do not have
+    # a usable Fontconfig default, so drawtext without fontfile fails.
+    font_candidates = [
+        Path("C:/Windows/Fonts/arial.ttf"),
+        Path("C:/Windows/Fonts/segoeui.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path("/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf"),
+        Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
+    ]
+    font_file = next((f for f in font_candidates if f.is_file()), None)
     if options.burn_caption and options.caption.strip():
         caption_file = TMP / f"{uuid.uuid4().hex}.txt"
         caption_file.write_text(options.caption.strip(), encoding="utf-8")
         # Resolve drawtext escaping independently of user-provided caption content.
         path_escaped = str(caption_file).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        if not font_file:
+            caption_file.unlink(missing_ok=True)
+            raise HTTPException(503, "No compatible font installed for caption rendering")
+        font_escaped = str(font_file).replace("\\", "/").replace(":", chr(92) + ":").replace("'", chr(92) + "'")
         filters.append(
-            "drawtext=textfile='" + path_escaped + "':fontcolor=white:fontsize=" +
-            str(40 if width == 1080 else 28) +
+            "drawtext=fontfile='" + font_escaped + "':textfile='" + path_escaped +
+            "':fontcolor=white:fontsize=" + str(40 if width == 1080 else 28) +
             ":borderw=3:bordercolor=black:x=(w-text_w)/2:y=h*0.78"
         )
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
@@ -193,4 +208,45 @@ async def export(options: ExportOptions):
         )
     except Exception:
         destination.unlink(missing_ok=True)
+        raise
+
+
+class BatchExportOptions(BaseModel):
+    source_id: str
+    clips: list[ExportOptions] = Field(min_length=1, max_length=20)
+
+
+def render_batch(batch: BatchExportOptions, source_path: Path, dest: Path, duration: float):
+    # One MP4 is rendered at a time and discarded after adding it to the ZIP,
+    # avoiding a directory full of intermediate clips.
+    with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_STORED) as archive:
+        for index, clip in enumerate(batch.clips, start=1):
+            if clip.source_id != batch.source_id:
+                raise HTTPException(422, "Clips must reference the same source")
+            filename = re.sub(r"[^a-zA-Z0-9_-]+", "-", clip.name).strip("-") or "clip"
+            temp_video = TMP / f"{uuid.uuid4().hex}.mp4"
+            try:
+                render(clip, source_path, temp_video, duration)
+                archive.write(temp_video, arcname=f"{index:02d}-{filename}.mp4")
+            finally:
+                temp_video.unlink(missing_ok=True)
+
+
+@app.post("/api/export/batch")
+async def export_batch(batch: BatchExportOptions):
+    cleanup_expired()
+    with GUARD:
+        source_info = SOURCES.get(batch.source_id)
+    if not source_info:
+        raise HTTPException(404, "Upload a source video first")
+    archive_path = TMP / f"{uuid.uuid4().hex}.zip"
+    try:
+        await asyncio.to_thread(
+            render_batch, batch, source_info["path"], archive_path, source_info["duration"])
+        return FileResponse(
+            archive_path, filename="chaoticclips-batch.zip",
+            media_type="application/zip",
+            background=BackgroundTask(lambda: archive_path.unlink(missing_ok=True)))
+    except Exception:
+        archive_path.unlink(missing_ok=True)
         raise
