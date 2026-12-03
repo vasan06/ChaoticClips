@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+downloads/*
+!downloads/.gitkeep
+tmp/
+logs/
+scratch/
+tests/
+*.part
+*.ytdl
+.DS_Store
+.vscode/
+.idea/
