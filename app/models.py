@@ -10,6 +10,7 @@ class URLRequest(BaseModel):
         if p.scheme not in ('https','http') or p.hostname not in ('youtube.com','www.youtube.com','m.youtube.com','youtu.be') or p.username or p.password or p.port not in (None,80,443): raise ValueError('Only YouTube URLs are accepted')
         return v
 class JobRequest(URLRequest):
+    audio_language: str=Field("auto",max_length=40)
     clip_name: str=Field("",max_length=100)
     start: str|float
     duration: str|float|None=None
@@ -26,4 +27,6 @@ class VideoInfo(BaseModel):
     height:int
     preview_url:str
     audio_url:str=""
+    audio_tracks:list[dict[str,str]]=Field(default_factory=list)
+    default_audio_language:str="auto"
 

@@ -23,7 +23,7 @@ class Pipeline:
                 if len(self.info_cache)>=100:self.info_cache.pop(next(iter(self.info_cache)))
                 self.info_cache[url]=(time.monotonic(),result)
                 return result
-        try: return await asyncio.wait_for(fetch(),35)
+        try: return await asyncio.wait_for(fetch(),75)
         except asyncio.TimeoutError: raise FetchError("Video lookup timed out. Please retry.")
     async def submit(self,req,kind):
         info=await self.info(req.url)
@@ -36,6 +36,7 @@ class Pipeline:
             await self.render_q.put(j)
             return j
     def start(self):
+        self.store.restore()
         self.tasks=[asyncio.create_task(self.worker(self.clip_q,'CLIPPING')) for _ in range(min(1,settings.clip_workers))]+[asyncio.create_task(self.worker(self.render_q,'RENDERING')) for _ in range(min(1,settings.render_workers))]
     async def stop(self):
         for t in self.tasks:t.cancel()
@@ -85,7 +86,7 @@ class Pipeline:
             finally:
                 if j.cancelled:
                     j.state='CANCELLED';self.cleanup(j)
-                j.updated_at=time.time();q.task_done()
+                j.updated_at=time.time();self.store.save();q.task_done()
     async def cancel(self,j):
         if j.state in ('DONE','FAILED','CANCELLED'):return
         j.cancelled=True
@@ -94,10 +95,10 @@ class Pipeline:
             p.terminate()
             try:await asyncio.wait_for(p.wait(),5)
             except asyncio.TimeoutError:p.kill();await p.wait()
-        j.state='CANCELLED';j.message='Cancelled'
+        j.state='CANCELLED';j.message='Cancelled';self.store.save()
     async def retry(self,j):
         if j.state!='FAILED' or j.attempts>=3:raise ValueError('Retry unavailable')
-        j.attempts+=1;j.cancelled=False;j.state='QUEUED';j.message='Retry queued'
+        j.attempts+=1;j.cancelled=False;j.state='QUEUED';j.message='Retry queued';self.store.save()
         await self.render_q.put(j)
 pipeline=Pipeline()
 

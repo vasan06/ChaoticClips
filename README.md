@@ -1,4 +1,4 @@
-﻿# ClipForge
+# ChaoticClips
 Local YouTube segment editor. Use only content you own or have permission to download; respect YouTube terms.
 ## Setup
 Python 3.11+, FFmpeg and FFprobe on PATH. Create a virtual environment and install requirements.txt.

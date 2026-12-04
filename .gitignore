@@ -13,3 +13,5 @@ tests/
 .DS_Store
 .vscode/
 .idea/
+clip_history.json
+SKILL.md
