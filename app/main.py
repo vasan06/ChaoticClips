@@ -18,7 +18,7 @@ async def lifespan(app):
     try:yield
     finally:await pipeline.stop()
 def create_app():
-    app=FastAPI(title='ClipForge',lifespan=lifespan)
+    app=FastAPI(title='ChaoticClips',lifespan=lifespan)
     @app.exception_handler(FetchError)
     async def fetch_error(request:Request,exc):return JSONResponse({'detail':str(exc)},502)
     @app.exception_handler(ValueError)
