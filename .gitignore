@@ -15,3 +15,4 @@ tests/
 .idea/
 clip_history.json
 SKILL.md
+edge_profiles/*
